@@ -1,0 +1,5 @@
+Mi billetera - APK
+Cada vez que subes cambios a este repo, GitHub construye el APK solo.
+Míralo en la pestaña Actions -> el último "Construir APK" -> Artifacts -> Mi-billetera-APK.
+Para actualizar la app: reemplaza www/index.html y haz Commit.
+Tus datos NO van en este repo: se importan dentro de la app (Totales -> Importar archivo).
