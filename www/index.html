@@ -413,8 +413,9 @@ function carry(y,m){const k=key(y,m);return net(st.movs.filter(x=>key(x.y,x.m)<k
 function drawTotals(){
  const k0=st.movs.length?Math.min(...st.movs.map(x=>key(x.y,x.m))):key(st.y,st.m);
  const ks=Math.max(k0,key(st.y,0));
- const lastK=st.y===now.getFullYear()?key(st.y,now.getMonth()):key(st.y,11);
- const ke=Math.max(lastK,key(st.y,st.m));
+ // solo meses que ya pasaron o que tienen movimientos: nada de meses futuros vacíos
+ const kLast=st.movs.length?Math.max(...st.movs.map(x=>key(x.y,x.m))):0;
+ const ke=Math.min(key(st.y,11),Math.max(key(now.getFullYear(),now.getMonth()),kLast,key(st.y,st.m)));
  let run=carry(Math.floor(ks/12),ks%12),tIn=0,tOut=0,rows=[];
  for(let k=ks;k<=ke;k++){const y=Math.floor(k/12),m=k%12;const L=st.movs.filter(x=>x.y===y&&x.m===m);
   const i=L.filter(x=>x.t==="i").reduce((a,x)=>a+x.amt,0),o=L.filter(x=>x.t==="g").reduce((a,x)=>a+x.amt,0);
