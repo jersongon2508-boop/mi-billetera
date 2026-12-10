@@ -76,6 +76,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--co2);outline-of
 <style>
 .add{background:var(--zone);padding:18px 0 28px;min-height:60vh}
 section[hidden]{display:none}
+.mban{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:light-dark(#fff4d6,#3a2c08);color:light-dark(#7a4b00,#ffd27a);border:1.5px solid light-dark(#f0c060,#8a6a1c);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:15px;font-weight:600}
+.mban[hidden]{display:none}
+.mban button{border:0;background:light-dark(#7a4b00,#ffd27a);color:light-dark(#fff,#2a1e00);border-radius:10px;min-height:40px;padding:0 12px;font-weight:600;font-size:14px}
 .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg button{border:0;background:none;border-radius:9px;padding:8px 18px;min-height:40px;font-weight:600;color:var(--mut)}
 .seg button[aria-pressed=true]{background:var(--co);color:#fff}
@@ -121,6 +124,7 @@ section[hidden]{display:none}
 </style>
 <section class="add" data-tab="add">
  <div class="wrap">
+  <div class="mban" id="mban" hidden><span id="mbanTxt"></span><button id="mbanBtn">Volver al mes actual</button></div>
   <div class="seg" role="group" aria-label="Tipo"><button id="tG" aria-pressed="true">Gasto</button><button id="tI" aria-pressed="false">Ingreso</button></div>
   <div class="arow"><label class="amt"><span>$</span><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Monto"></label><div class="acts"><button class="go dim" id="go">Agregar</button></div></div>
   <input class="note" id="note" placeholder="Nota (opcional): ej. almuerzo, Netflix…" maxlength="60">
@@ -331,7 +335,7 @@ function drawCats(){
  const sb=$("selbar");
  if(!st.cat){sb.innerHTML=`<span class="hint">Toca una categoría. Si la fijas, se queda marcada y todo lo que agregues suma ahí.</span>`}
  else{const c=ALL[st.cat];const p=pin===st.cat;
-  const bl=st.type==="g"?budgetLine(st.cat,now.getFullYear(),now.getMonth()):null;
+  const bl=st.type==="g"?budgetLine(st.cat,st.y,st.m):null;
   sb.innerHTML=`<span><b>${esc(c.n)}</b></span>${bl?`<span class="left ${bl.cls}" style="grid-column:auto;margin:0">${bl.txt} este mes</span>`:""}<span class="hint">${p?"Fijada: se queda marcada después de agregar. Toca Fijada para soltarla.":esc(c.d)+". Toca Fijar si vas a agregar varias seguidas."}</span>${c.own?`<button class="qbtn" id="delc">Quitar categoría</button>`:""}`;
   if(c.own)$("delc").onclick=()=>{const x=st.custom[st.type].find(k=>k.id===st.cat);if(x)x.hidden=true;if(st.pinned[st.type]===st.cat){st.pinned[st.type]=null;ls.set("cuentas.pin",st.pinned)}st.cat=null;saveCustom();drawCats();toast("Categoría quitada. Sus movimientos se conservan.",false)};
 }
@@ -360,12 +364,15 @@ function add(){
  if(!v){toast("Escribe el monto primero",false);amtEl.focus();return}
  if(!st.cat){toast("Toca una categoría para ese monto",false);const c=$("cats");c.classList.remove("need");void c.offsetWidth;c.classList.add("need");c.scrollIntoView({behavior:"smooth",block:"center"});return}
  const d=new Date();
- const m={id:d.getTime().toString(36)+Math.random().toString(36).slice(2,6),t:st.type,cat:st.cat,amt:v,note:$("note").value.trim().slice(0,60),ts:d.getTime(),y:d.getFullYear(),m:d.getMonth()};
- st.y=m.y;st.m=m.m;
+ // se guarda en el mes que estás viendo; si no es el mes actual, mismo día (o el último del mes) a mediodía
+ let ts=d.getTime();
+ if(st.y!==d.getFullYear()||st.m!==d.getMonth()){const last=new Date(st.y,st.m+1,0).getDate();ts=new Date(st.y,st.m,Math.min(d.getDate(),last),12,0,0).getTime()}
+ const m={id:d.getTime().toString(36)+Math.random().toString(36).slice(2,6),t:st.type,cat:st.cat,amt:v,note:$("note").value.trim().slice(0,60),ts,y:st.y,m:st.m};
  saveMov(m);st.last=m;
  {const bl=m.t==="g"?budgetLine(m.cat,m.y,m.m):null;let extra="";
  if(bl&&bl.p>1&&bl.v-v<=bl.B)extra=` · Te pasaste del límite de ${ALL[m.cat].n}`;else if(bl&&bl.p>1)extra=` · Vas ${fmt(bl.v-bl.B)} por encima del límite`;else if(bl&&bl.p>=.8)extra=` · Llevas el ${Math.round(bl.p*100)}% del límite`;
- toast(`${fmt(v)} en ${ALL[m.cat].n}${extra}`,true);}
+ const enMes=(m.y!==now.getFullYear()||m.m!==now.getMonth())?` (${MESES[m.m]})`:"";
+ toast(`${fmt(v)} en ${ALL[m.cat].n}${enMes}${extra}`,true);}
  amtEl.value="";$("note").value="";
  st.cat=st.pinned[st.type]||null;
  drawCats();amtEl.focus();
@@ -380,8 +387,9 @@ function showTab(t){st.tab=t;for(const b of document.querySelectorAll(".tabs but
  const nav=document.querySelector(".tabs");if(nav.getBoundingClientRect().top<=0)window.scrollTo({top:nav.offsetTop,behavior:"auto"})}
 document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b)showTab(b.dataset.t)});
 /* ---------- vistas ---------- */
-$("prev").onclick=()=>{st.m--;if(st.m<0){st.m=11;st.y--}st.filter=null;render()};
-$("next").onclick=()=>{st.m++;if(st.m>11){st.m=0;st.y++}st.filter=null;render()};
+$("mbanBtn").onclick=()=>{st.y=now.getFullYear();st.m=now.getMonth();st.filter=null;render();drawCats()};
+$("prev").onclick=()=>{st.m--;if(st.m<0){st.m=11;st.y--}st.filter=null;render();drawCats()};
+$("next").onclick=()=>{st.m++;if(st.m>11){st.m=0;st.y++}st.filter=null;render();drawCats()};
 function setPer(p){st.per=p;$("pM").setAttribute("aria-pressed",p==="m");$("pY").setAttribute("aria-pressed",p==="y");st.filter=null;render()}
 $("pM").onclick=()=>setPer("m");$("pY").onclick=()=>setPer("y");
 $("tBody").addEventListener("click",e=>{const tr=e.target.closest("tr");if(!tr)return;const k=+tr.dataset.k;st.y=Math.floor(k/12);st.m=k%12;st.filter=null;render();showTab("sum");window.scrollTo({top:0,behavior:"smooth"})});
@@ -416,7 +424,10 @@ function drawTotals(){
  $("tBody").innerHTML=rows.join("");
  $("tFoot").innerHTML=`<tr><td>Año</td><td></td><td>${fmt(tIn)}</td><td>${fmt(tOut)}</td><td class="k${run<0?" neg":""}">${sgn(run)}</td></tr>`;
 }
+function drawBan(){const off=st.y!==now.getFullYear()||st.m!==now.getMonth();$("mban").hidden=!off;
+ if(off){$("mbanTxt").textContent=`Agregando en ${MESES[st.m]} ${st.y}`;$("mbanBtn").textContent=`Volver a ${MESES[now.getMonth()]}`}}
 function render(){
+ drawBan();
  $("mlabel").textContent=MESES[st.m][0].toUpperCase()+MESES[st.m].slice(1)+" "+st.y;
  const inM=st.movs.filter(x=>x.y===st.y&&x.m===st.m);
  const ins=inM.filter(x=>x.t==="i").reduce((a,x)=>a+x.amt,0),outs=inM.filter(x=>x.t==="g").reduce((a,x)=>a+x.amt,0);
