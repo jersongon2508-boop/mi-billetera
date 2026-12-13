@@ -212,7 +212,12 @@ section[hidden]{display:none}
 .card h3 span{font-size:20px}
 .pp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .pp b{font:600 15px "Space Grotesk",sans-serif;white-space:nowrap}
-.pp button{border:1.5px solid var(--grn);background:none;color:var(--grn);border-radius:10px;min-height:40px;padding:0 10px;font-weight:600;font-size:13px;white-space:nowrap}
+.pp .who{border:0;background:none;text-align:left;padding:0;color:var(--ink);font:inherit;min-height:44px;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.pp .who small{font-size:12px;color:var(--mut);margin-top:2px}
+.ppl{background:var(--zone);border-radius:10px;padding:4px 12px;margin:0 0 6px}
+.ppl div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:14px;border-bottom:1px solid var(--line)}.ppl div:last-child{border-bottom:0}
+.ppl b{font:600 14px "Space Grotesk",sans-serif;white-space:nowrap}.ppl b.o{color:var(--red)}.ppl b.i{color:var(--grn)}
+.pp .pay{border:1.5px solid var(--grn);background:none;color:var(--grn);border-radius:10px;min-height:40px;padding:0 10px;font-weight:600;font-size:13px;white-space:nowrap}
 .mt{padding:10px 0;border-bottom:1px solid var(--line)}
 .mt .h{display:flex;justify-content:space-between;gap:8px;font-size:15px}.mt .h b{font:600 15px "Space Grotesk",sans-serif;white-space:nowrap}
 .mt .bar{height:10px;margin-top:6px}
@@ -368,8 +373,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const cleanName=s=>String(s||"").trim().replace(/\s+/g," ").slice(0,30);
 const nkey=s=>cleanName(s).toLowerCase();
 function people(){const P={};for(const x of st.movs){if(x.cat!=="prs"&&x.cat!=="dev")continue;const n=cleanName(x.p)||"Sin nombre",k=nkey(n);
-  const o=P[k]||(P[k]={n,v:0});o.v+=x.cat==="prs"?x.amt:-x.amt}
+  const o=P[k]||(P[k]={n,v:0,items:[]});o.v+=x.cat==="prs"?x.amt:-x.amt;o.items.push(x)}
+ for(const o of Object.values(P))o.items.sort((a,b)=>b.ts-a.ts);
  return Object.values(P).filter(o=>Math.abs(o.v)>0).sort((a,b)=>b.v-a.v)}
+const fdate=ts=>{const d=new Date(ts);return d.getDate()+" "+MESES[d.getMonth()].slice(0,3)+(d.getFullYear()!==now.getFullYear()?" "+d.getFullYear():"")};
+st.openP=new Set();
 function totals(){let deb=0,aho=0;for(const x of st.movs){if(x.cat==="prs")deb+=x.amt;else if(x.cat==="dev")deb-=x.amt;else if(x.cat==="aho")aho+=x.amt;else if(x.cat==="sac")aho-=x.amt}return {deb,aho}}
 function metaSaved(id){let n=0;for(const x of st.movs){if(x.g!==id)continue;if(x.cat==="aho")n+=x.amt;else if(x.cat==="sac")n-=x.amt}return n}
 async function savePresu(){ls.set("cuentas.presu",st.presu);if(st.pdoc){try{await st.pdoc.set({m:st.presu.months})}catch(e){toast("No se pudo guardar el presupuesto.",false)}}}
@@ -526,7 +534,10 @@ $("bDeb").onclick=()=>{showTab("sum");setTimeout(()=>$("debCard").scrollIntoView
 $("bAho").onclick=()=>{showTab("sum");setTimeout(()=>$("ahoCard").scrollIntoView({behavior:"smooth",block:"start"}),30)};
 function drawCards(){const T=totals(),ps=people().filter(o=>o.v>0);
  $("bDebV").textContent=sgn(T.deb);$("bAhoV").textContent=sgn(T.aho);
- $("debCard").innerHTML=`<h3>Me deben <span class="num" style="color:var(--red)">${sgn(T.deb)}</span></h3>`+(ps.length?ps.map(o=>`<div class="pp"><span>${esc(o.n)}</span><b>${fmt(o.v)}</b><button data-pay="${esc(o.n)}">Ya me pagó</button></div>`).join(""):`<p class="subtle">Nadie te debe. Cuando prestes plata, anótala en la categoría "Me deben" con el nombre de la persona.</p>`)+(T.deb>0&&ps.some(o=>o.n==="Sin nombre")?`<p class="subtle" style="margin-top:6px">"Sin nombre" son préstamos anotados antes de poder poner a quién. Puedes editarlos en Movimientos para ponerles nombre.</p>`:"");
+ $("debCard").innerHTML=`<h3>Me deben <span class="num" style="color:var(--red)">${sgn(T.deb)}</span></h3>`+(ps.length?ps.map(o=>{const L=o.items.filter(x=>x.cat==="prs"),op=st.openP.has(o.n);
+  const sub=L.length===1?`Le prestaste el ${fdate(L[0].ts)}`:`${L.length} préstamos · el último el ${fdate(L[0].ts)}`;
+  return `<div class="pp"><button class="who" data-op="${esc(o.n)}" aria-expanded="${op}"><span>${esc(o.n)}</span><small>${sub} ${op?"▲":"▼"}</small></button><b>${fmt(o.v)}</b><button class="pay" data-pay="${esc(o.n)}">Ya me pagó</button></div>`+
+  (op?`<div class="ppl">${o.items.map(x=>`<div><span>${fdate(x.ts)} · ${esc(x.note||(x.cat==="prs"?"Préstamo":"Pago"))}</span><b class="${x.cat==="prs"?"o":"i"}">${x.cat==="prs"?"+":"−"}${fmt(x.amt)}</b></div>`).join("")}</div>`:"")}).join(""):`<p class="subtle">Nadie te debe. Cuando prestes plata, anótala en la categoría "Me deben" con el nombre de la persona.</p>`)+(T.deb>0&&ps.some(o=>o.n==="Sin nombre")?`<p class="subtle" style="margin-top:6px">"Sin nombre" son préstamos anotados antes de poder poner a quién. Puedes editarlos en Movimientos para ponerles nombre.</p>`:"");
  const M=st.extra.metas;let inMetas=0;const mh=M.map(m=>{const v=metaSaved(m.id);inMetas+=v;const p=m.target?Math.max(0,Math.min(1,v/m.target)):0;
   return `<div class="mt"><div class="h"><span>${esc(m.n)}</span><b>${fmt(v)} de ${fmt(m.target)}</b></div><div class="bar"><div style="width:${(p*100).toFixed(1)}%;background:var(--grn)"></div></div><div class="s"><span>${p>=1?"¡Meta cumplida!":"Te faltan "+fmt(Math.max(0,m.target-v))+" · "+Math.round(p*100)+"%"}</span><button data-dm="${m.id}">Quitar meta</button></div></div>`}).join("");
  $("ahoCard").innerHTML=`<h3>Ahorrado <span class="num" style="color:var(--grn)">${sgn(T.aho)}</span></h3>`+(M.length?`<p class="subtle">Cuando ahorres, elige la meta en Agregar. ${T.aho-inMetas>0?"Sin meta: "+fmt(T.aho-inMetas)+".":""}</p>`+mh:`<p class="subtle">Anota lo que ahorras en la categoría "Ahorro" y lo que saques en el ingreso "Saqué del ahorro". Crea una meta para ver cuánto te falta.</p>`)+
@@ -534,7 +545,8 @@ function drawCards(){const T=totals(),ps=people().filter(o=>o.v>0);
  $("mT").oninput=e=>{const v=parseInt(e.target.value.replace(/\D/g,""),10)||0;e.target.value=v?v.toLocaleString("es-CO"):""};
  $("mAdd").onclick=()=>{const n=cleanName($("mN").value),t=parseInt($("mT").value.replace(/\D/g,""),10)||0;if(!n||!t){toast("Ponle nombre y cuánto quieres juntar",false);return}
   st.extra.metas=[...st.extra.metas,{id:uid(),n,target:t}];saveExtra();drawCards();drawMeta();toast(`Meta "${n}" creada`,false)}}
-$("debCard").addEventListener("click",e=>{const b=e.target.closest("[data-pay]");if(!b)return;const o=people().find(o=>o.n===b.dataset.pay);if(!o||o.v<=0)return;
+$("debCard").addEventListener("click",e=>{const w=e.target.closest("[data-op]");if(w){const n=w.dataset.op;st.openP.has(n)?st.openP.delete(n):st.openP.add(n);drawCards();return}
+ const b=e.target.closest("[data-pay]");if(!b)return;const o=people().find(o=>o.n===b.dataset.pay);if(!o||o.v<=0)return;
  const d=new Date();let ts=d.getTime();if(st.y!==d.getFullYear()||st.m!==d.getMonth())ts=new Date(st.y,st.m,Math.min(d.getDate(),new Date(st.y,st.m+1,0).getDate()),12).getTime();
  const m={id:uid(),t:"i",cat:"dev",amt:o.v,note:"Pagó "+o.n,ts,y:st.y,m:st.m,p:o.n};saveMov(m);st.last=m;toast(`${o.n} te pagó ${fmt(o.v)}`,true)});
 $("ahoCard").addEventListener("click",e=>{const b=e.target.closest("[data-dm]");if(!b)return;const m=st.extra.metas.find(x=>x.id===b.dataset.dm);
